@@ -186,3 +186,27 @@ def test_implicit_default_config_path_may_be_absent(monkeypatch, tmp_path):
     settings = load_settings()
     with pytest.raises(ConfigError, match="Missing required configuration"):
         settings.validate()
+
+
+def test_verify_ssl_bundle_precedence(no_config, tmp_path):
+    bundle = tmp_path / "My CA.pem"
+    bundle.touch()
+    no_config.write_text(f'[proxmox]\nverify_ssl = "{bundle.as_posix()}"')
+    assert load_settings(env={}, config_path=no_config).verify_ssl == str(bundle)
+
+    no_config.write_text('verify_ssl = "missing.pem"')
+    env = {"PROXMOX_VERIFY_SSL": str(bundle)}
+    assert load_settings(env=env, config_path=no_config).verify_ssl == str(bundle)
+    assert load_settings(env=env, config_path=no_config, overrides={"verify_ssl": False}).verify_ssl is False
+
+
+@pytest.mark.parametrize("value", ["false", "0", "OFF", "no"])
+def test_verify_ssl_disabled(no_config, value):
+    assert load_settings(env={"PROXMOX_VERIFY_SSL": value}, config_path=no_config).verify_ssl is False
+
+
+def test_invalid_ca_bundle(no_config, tmp_path):
+    for path in (tmp_path / "missing.pem", tmp_path):
+        with pytest.raises(ConfigError, match="verify_ssl CA bundle") as exc:
+            load_settings(env={"PROXMOX_VERIFY_SSL": str(path)}, config_path=no_config)
+        assert str(path) in str(exc.value)

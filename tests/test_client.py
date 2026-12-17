@@ -5,6 +5,8 @@ We inject a MagicMock as the api and assert both the returned value and that the
 correct endpoint chain was invoked.
 """
 
+import pytest
+
 
 def test_version(client, api):
     api.version.get.return_value = {"version": "8.1.4"}
@@ -158,7 +160,8 @@ def test_resolve_node_and_kind(client, api):
     assert client.guest_kind(999) is None
 
 
-def test_from_settings_builds_api(monkeypatch):
+@pytest.mark.parametrize("verify_ssl", [False, True, "/etc/pve/pve-root-ca.pem"])
+def test_from_settings_builds_api(monkeypatch, verify_ssl):
     import pmox.client as client_mod
     from pmox.config import Settings
 
@@ -172,7 +175,7 @@ def test_from_settings_builds_api(monkeypatch):
     monkeypatch.setattr("proxmoxer.ProxmoxAPI", FakeAPI)
 
     settings = Settings(
-        host="h", token_id="root@pam!t", token_secret="s", verify_ssl=False, port=8006, timeout=30
+        host="h", token_id="root@pam!t", token_secret="s", verify_ssl=verify_ssl, port=8006, timeout=30
     )
     c = client_mod.ProxmoxClient.from_settings(settings)
 
@@ -181,7 +184,7 @@ def test_from_settings_builds_api(monkeypatch):
     assert captured["user"] == "root@pam"
     assert captured["token_name"] == "t"
     assert captured["token_value"] == "s"
-    assert captured["verify_ssl"] is False
+    assert captured["verify_ssl"] == verify_ssl
     assert captured["port"] == 8006
     assert captured["service"] == "PVE"
 

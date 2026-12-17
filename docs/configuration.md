@@ -76,7 +76,7 @@ pool = "192.168.0.200-192.168.0.250"   # MUST be outside your DHCP scope
 | `PROXMOX_PORT` | API port (default 8006) |
 | `PROXMOX_TOKEN_ID` | `user@realm!tokenname` |
 | `PROXMOX_TOKEN_SECRET` | the token secret |
-| `PROXMOX_VERIFY_SSL` | TLS verification (default false — see below) |
+| `PROXMOX_VERIFY_SSL` | TLS verification (true, false, or CA bundle path) |
 | `PROXMOX_TIMEOUT` | API timeout in seconds (default 30) |
 | `PROXMOX_NET_CIDR` / `PROXMOX_NET_GATEWAY` / `PROXMOX_NET_POOL` / `PROXMOX_NET_NAMESERVER` | static-IP pool settings |
 | `PROXMOX_DEFAULT_IMPORT_STORAGE` | preferred storage for image imports |
@@ -97,4 +97,18 @@ are position-independent like all global flags.
 
 Verification defaults to off because homelab Proxmox uses self-signed
 certificates. Set `PROXMOX_VERIFY_SSL=true` (or `--verify-ssl`) if your node
-has a CA-signed cert.
+uses a certificate trusted by your system.
+
+For a private CA, copy the trusted CA certificate (for example, Proxmox’s
+`/etc/pve/pve-root-ca.pem`) to the machine running pmox. Use a hostname
+listed in the server certificate and set the local PEM file path in TOML.
+
+```toml
+[proxmox]
+verify_ssl = "/home/me/.config/pmox/pve-root-ca.pem"
+```
+
+Alternatively, set `PROXMOX_VERIFY_SSL=/home/me/.config/pmox/pve-root-ca.pem`.
+Relative paths resolve from the current working directory. A missing file
+or directory in place of a file causes a configuration error. The CLI flags
+`--verify-ssl` and `--no-verify-ssl` override the bundle setting.
