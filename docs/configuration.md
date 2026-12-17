@@ -68,6 +68,46 @@ gateway = "192.168.0.1"
 pool = "192.168.0.200-192.168.0.250"   # MUST be outside your DHCP scope
 ```
 
+## Named contexts
+
+Define each connection in its own table. Keep token secrets in the environment.
+
+```toml
+[contexts.pve1]
+host = "pve1.example"
+token_id = "pmox@pve!readonly"
+verify_ssl = "/home/me/.config/pmox/pve1-ca.pem"
+
+[contexts.lab-two]
+host = "pve2.example"
+port = 8006
+token_id = "pmox@pve!readonly"
+verify_ssl = true
+```
+
+Supply `PROXMOX_TOKEN_SECRET_PVE1` and `PROXMOX_TOKEN_SECRET_LAB_TWO`
+through your secret manager. Select one connection per command.
+
+```bash
+pmox --context pve1 health
+PMOX_CONTEXT=lab-two pmox vm list
+```
+
+`--context` takes precedence over `PMOX_CONTEXT`. Names are case-sensitive
+and accept ASCII letters, digits, underscores and hyphens. For environment
+variables, uppercase the name and replace hyphens with underscores. Names
+that produce the same suffix are ambiguous and cannot be selected.
+
+A selected context has its own host, port, token ID, token secret, TLS
+verification and API timeout. For these six settings, pmox uses the selected
+table, then the corresponding suffixed environment variables, then explicit
+CLI flags. Global connection settings are ignored, so set `verify_ssl` in
+each context to enable verification. Network and provisioning defaults
+remain shared.
+
+Without a selector, pmox uses the usual single connection. An unknown
+context exits with code 2 before connecting.
+
 ## Environment variables
 
 | Variable | Meaning |
@@ -85,6 +125,7 @@ pool = "192.168.0.200-192.168.0.250"   # MUST be outside your DHCP scope
 | `PMOX_AGENT_TEMPLATES` | `0` disables the `vm up` agent-template flow (default on) |
 | `PMOX_JSON` | `1` always JSON, `0` always tables, `auto` detect (default) |
 | `PMOX_DANGEROUS` | `1` enables write mode — honored from the real environment only, never from `.env` |
+| `PMOX_CONTEXT` | named connection to select |
 | `PMOX_CONFIG` | path to the TOML config file |
 
 ## Connection flags

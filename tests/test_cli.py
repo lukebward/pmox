@@ -3357,3 +3357,21 @@ def test_task_wait_warnings_exit0(fake_client, creds, monkeypatch):
     payload = json.loads(r.output)
     assert payload["ok"] is True and payload["task"]["exitstatus"] == "WARNINGS: 1"
     assert payload["task_warnings"] == [{"upid": _FULL_UPID, "node": "pve9", "warnings": 1}]
+
+
+def test_context_flag_selects_connection(tmp_path, monkeypatch):
+    config = tmp_path / "contexts.toml"
+    config.write_text('[contexts.lab]\nhost = "lab.example"\ntoken_id = "reader@pve!lab"')
+    factory = MagicMock()
+    factory.return_value.list_nodes.return_value = []
+    monkeypatch.setattr(cli, "_client_factory", factory)
+    env = {"PMOX_CONTEXT": "other", "PROXMOX_TOKEN_SECRET_LAB": "test-secret"}
+    args = cli.hoist_global_flags(["nodes", "list", "--context", "lab", "--config", str(config), "--json"])
+    result = inv(args, env)
+    assert result.exit_code == 0, result.output
+    assert factory.call_args.args[0].host == "lab.example"
+    assert "test-secret" not in result.output
+    result = inv(["--config", str(config), "--json", "nodes", "list"], env)
+    assert result.exit_code == 2
+    assert "Unknown context" in result.output
+    factory.assert_called_once()
