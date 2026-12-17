@@ -1283,7 +1283,31 @@ def test_health_json(fake_client, creds):
     r = inv(["--json", "health"], creds)
     assert r.exit_code == 0, r.output
     data = json.loads(r.output)
+    assert data["clustered"] is True
     assert data["quorate"] is True and data["guests"]["running"] == 1
+
+
+def test_health_standalone(fake_client, creds):
+    fake_client.cluster_status.return_value = [
+        {"type": "node", "name": "p1", "quorate": None, "online": 1, "local": 1},
+    ]
+    fake_client.list_nodes.return_value = [{"node": "p1", "status": "online"}]
+    fake_client.list_tasks.return_value = []
+    fake_client.cluster_resources.return_value = []
+
+    result = inv(["--json", "health"], creds)
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)
+    assert data["quorate"] is None
+    assert data["clustered"] is False
+    assert data["nodes_online"] == data["nodes_total"] == 1
+    assert data["issues"] == []
+    assert data["warnings"] == []
+
+    result = inv(["--no-json", "health"], creds)
+    assert result.exit_code == 0, result.output
+    assert "standalone" in result.output.lower()
+    assert "NO QUORUM" not in result.output
 
 
 def test_health_human(fake_client, creds):
