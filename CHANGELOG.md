@@ -6,7 +6,31 @@ All notable changes to pmox are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-17
+
+### Added
+- `pmox auth check` shows the configured token, whether privilege separation is on, and its
+  effective privileges per path. `--json` returns the raw `/access/permissions` map. Read-only.
+- Named connections: define `[contexts.NAME]` tables in the TOML config and select one per
+  command with `--context NAME` or `PMOX_CONTEXT`. Each context takes its own host, port,
+  token, TLS and timeout settings (secrets from `PROXMOX_TOKEN_SECRET_<NAME>`); global
+  connection settings are not mixed into a selected context.
+- `verify_ssl` (TOML or `PROXMOX_VERIFY_SSL`) accepts the path to a local CA bundle, for
+  Proxmox nodes signed by a private CA. A missing file is a configuration error.
+- Proxmox VE 9.x is documented as supported alongside 8.x.
+
+### Changed
+- `pmox health` JSON: on a standalone (non-clustered) node, `quorate` is now `null` instead of
+  `false`, and a new boolean `clustered` field is present. Consumers that check for quorum loss
+  should test for an explicit `false`. Clustered hosts are unchanged.
+- A `verify_ssl` value that is not a boolean is now read as a CA bundle path, so a typo such
+  as `ture` is a configuration error instead of silently turning verification off.
+- The `vm list` / `ct list` table column for `maxdisk` is now labelled **Max Disk**. JSON is
+  unchanged.
+
 ### Fixed
+- `pmox health` no longer reports a critical quorum loss on standalone Proxmox nodes; the
+  table shows `Cluster: standalone`.
 - A task that Proxmox finishes with `WARNINGS: <n>` (success with warnings, e.g. "Systemd 255
   detected. You may need to enable nesting." on `ct new`) is no longer treated as a failure.
   Previously the plan aborted after the guest was already created, so later steps (such as
@@ -328,7 +352,8 @@ Initial release.
 - Claude Code plugin (`plugin/`) with a `proxmox` skill and the
   `/pmox:cluster-status`, `/pmox:list-guests`, and `/pmox:run` commands.
 
-[Unreleased]: https://github.com/lukebward/pmox/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/lukebward/pmox/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/lukebward/pmox/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/lukebward/pmox/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/lukebward/pmox/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/lukebward/pmox/compare/v0.7.1...v0.7.2
