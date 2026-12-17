@@ -304,6 +304,17 @@ def _task_failure_issues(client, node_name: str) -> list:
     return issues
 
 
+def summarize_permissions(permissions: dict) -> str:
+    # The values indicate propagation. Even a zero grants access at that path.
+    grants = {name for privileges in permissions.values() for name in privileges}
+    if not grants:
+        return "No effective privileges. Check the token ACL."
+    other = sorted(name for name in grants if not name.endswith(".Audit"))
+    if other:
+        return "Privileges beyond audit: " + ", ".join(other)
+    return "Read-only (audit privileges only)"
+
+
 def summarize_health(client) -> dict:
     """One-shot cluster triage: quorum, per-node CPU/mem pressure, storage near full,
     running/stopped guest counts, and a structured list of actionable issues (lost

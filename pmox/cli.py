@@ -1,6 +1,6 @@
 """The pmox command-line interface.
 
-Command groups: ``nodes``, ``vm``, ``ct``, ``storage``, ``cluster``, ``task``
+Command groups: ``auth``, ``nodes``, ``vm``, ``ct``, ``storage``, ``cluster``, ``task``
 (with a nested ``snapshot`` group under ``vm``/``ct``), plus a top-level
 ``version``.
 
@@ -784,6 +784,31 @@ def health(ctx: typer.Context):
         for issue in data["issues"]:
             color = "red" if issue["severity"] == "critical" else "yellow"
             console.print(f"[{color}]{issue['severity']}:[/{color}] {issue['message']}")
+
+
+auth_app = typer.Typer(help="Inspect the configured API token.", no_args_is_help=True)
+
+
+@auth_app.command("check")
+def auth_check(ctx: typer.Context):
+    """Show the token's effective privileges by path. JSON returns the raw permission map."""
+    with error_boundary(ctx.obj.json):
+        client = _get_client(ctx)
+        permissions = client.effective_permissions()
+        if ctx.obj.json:
+            emit(permissions, json_output=True)
+            return
+
+        settings = ctx.obj.settings
+        privsep = client.token_privsep(settings.user, settings.token_name)
+        status = {True: "enabled", False: "disabled", None: "unknown"}[privsep]
+        console.print(f"Token: {settings.token_id}", markup=False)
+        console.print(f"Privilege separation: {status}")
+        console.print(views.summarize_permissions(permissions), markup=False)
+        if permissions:
+            rows = [{"path": path, "grants": ", ".join(sorted(grants))}
+                    for path, grants in sorted(permissions.items())]
+            emit(rows, columns=[Column("Path", "path"), Column("Effective privileges", "grants")])
 
 
 # ---- nodes ----
@@ -2263,6 +2288,7 @@ def _agent_template_build(
     return {"vmid": target_vmid, "name": tpl_name, "tags": guestops.agent_tags(image), "user": login_user}
 
 
+app.add_typer(auth_app, name="auth")
 app.add_typer(nodes_app, name="nodes")
 app.add_typer(vm_app, name="vm")
 app.add_typer(ct_app, name="ct")

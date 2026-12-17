@@ -299,3 +299,28 @@ def test_agent_exec_status(client, api):
     assert client.agent_exec_status("pve1", 100, 42) == {"exited": 1, "exitcode": 0}
     guest.agent.assert_called_with("exec-status")
     guest.agent.return_value.get.assert_called_once_with(pid=42)
+
+
+def test_effective_permissions(client, api):
+    api.access.permissions.get.return_value = {"/": {"VM.Audit": 0}}
+    assert client.effective_permissions() == {"/": {"VM.Audit": 0}}
+    api.access.permissions.get.assert_called_once_with()
+
+
+@pytest.mark.parametrize("value,expected", [(1, True), ("0", False), (None, None)])
+def test_token_privsep(client, api, value, expected):
+    token = api.access.users.return_value.token
+    token.return_value.get.return_value = {"privsep": value}
+    assert client.token_privsep("reader@pve", "test") is expected
+    api.access.users.assert_called_once_with("reader@pve")
+    token.assert_called_once_with("test")
+
+
+def test_token_privsep_errors(client, api):
+    error = RuntimeError("forbidden")
+    error.status_code = 403
+    api.access.users.return_value.token.return_value.get.side_effect = error
+    assert client.token_privsep("reader@pve", "test") is None
+    error.status_code = 500
+    with pytest.raises(RuntimeError):
+        client.token_privsep("reader@pve", "test")
