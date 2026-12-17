@@ -210,3 +210,58 @@ def test_invalid_ca_bundle(no_config, tmp_path):
         with pytest.raises(ConfigError, match="verify_ssl CA bundle") as exc:
             load_settings(env={"PROXMOX_VERIFY_SSL": str(path)}, config_path=no_config)
         assert str(path) in str(exc.value)
+
+
+def test_named_context_connection_isolation(no_config, tmp_path):
+    ca = tmp_path / "node.pem"
+    ca.touch()
+    no_config.write_text(f"""
+        [proxmox]
+        host = "legacy"
+        token_secret = "legacy-secret"
+        [defaults]
+        ciuser = "ubuntu"
+        [contexts.lab-one]
+        host = "one"
+        token_id = "lab@pve!audit"
+        port = 9000
+        timeout = 8
+        verify_ssl = "{ca.as_posix()}"
+        [contexts.two]
+        host = "two"
+        token_secret = "file-secret"
+        verify_ssl = true
+    """)
+    env = {
+        "PROXMOX_HOST": "legacy-env", "PROXMOX_TOKEN_SECRET": "wrong",
+        "PROXMOX_TOKEN_ID": "wrong@pve!wrong", "PROXMOX_VERIFY_SSL": "false",
+        "PROXMOX_PORT": "8007", "PMOX_CONTEXT": "lab-one",
+        "PROXMOX_TOKEN_SECRET_LAB_ONE": "one-secret",
+        "PROXMOX_HOST_TWO": "two-env", "PROXMOX_TOKEN_SECRET_TWO": "two-secret",
+    }
+    one = load_settings(env=env, config_path=no_config).validate()
+    assert (one.host, one.port, one.timeout) == ("one", 9000, 8)
+    assert (one.token_id, one.token_secret) == ("lab@pve!audit", "one-secret")
+    assert one.verify_ssl == str(ca)
+    assert one.default_ciuser == "ubuntu"
+
+    two = load_settings(env=env, config_path=no_config, context="two", overrides={"port": 9001})
+    assert (two.host, two.port, two.token_secret) == ("two-env", 9001, "two-secret")
+    assert two.verify_ssl is True
+    assert two.token_id is None
+    assert load_settings(env={}, config_path=no_config).host == "legacy"
+
+    del env["PROXMOX_TOKEN_SECRET_LAB_ONE"]
+    with pytest.raises(ConfigError, match="PROXMOX_TOKEN_SECRET_LAB_ONE"):
+        load_settings(env=env, config_path=no_config).validate()
+
+
+@pytest.mark.parametrize(("toml", "message"), [
+    ("[contexts.other]", "Unknown context"),
+    ('[contexts]\nlab = "invalid"', "context table"),
+    ("[contexts.lab]\n[contexts.LAB]", "Multiple contexts"),
+])
+def test_invalid_context(no_config, toml, message):
+    no_config.write_text(toml)
+    with pytest.raises(ConfigError, match=message):
+        load_settings(env={}, config_path=no_config, context="lab")

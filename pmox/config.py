@@ -7,6 +7,7 @@ Settings are merged from (lowest to highest priority):
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
@@ -19,6 +20,7 @@ except ModuleNotFoundError:  # pragma: no cover - we require >=3.11
 DEFAULT_PORT = 8006
 DEFAULT_TIMEOUT = 30
 
+ENV_CONTEXT = "PMOX_CONTEXT"
 ENV_HOST = "PROXMOX_HOST"
 ENV_PORT = "PROXMOX_PORT"
 ENV_TOKEN_ID = "PROXMOX_TOKEN_ID"
@@ -76,6 +78,7 @@ class Settings:
     default_ciuser: Optional[str] = None
     # vm up clones a matching agent template automatically (built via `template build`)
     agent_templates: bool = True
+    context: Optional[str] = None
 
     @property
     def user(self) -> Optional[str]:
@@ -99,7 +102,7 @@ class Settings:
         if not self.token_id:
             missing.append(ENV_TOKEN_ID)
         if not self.token_secret:
-            missing.append(ENV_TOKEN_SECRET)
+            missing.append(_context_key(ENV_TOKEN_SECRET, self.context) if self.context else ENV_TOKEN_SECRET)
         if missing:
             raise ConfigError(
                 "Missing required configuration: "
@@ -210,10 +213,31 @@ def _from_env(env: dict) -> dict:
     return out
 
 
+def _context_key(key: str, name: str) -> str:
+    return f"{key}_{name.upper().replace('-', '_')}"
+
+
+def _select_context(data: dict, env: dict, name: str) -> dict:
+    contexts = data.get("contexts")
+    if not isinstance(contexts, dict) or name not in contexts:
+        raise ConfigError(f"Unknown context {name!r}. Define [contexts.{name}] in your config file.")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or not isinstance(contexts[name], dict):
+        raise ConfigError("Expected a context table named with letters, digits, underscores or hyphens.")
+    secret_key = _context_key(ENV_TOKEN_SECRET, name)
+    if any(other != name and _context_key(ENV_TOKEN_SECRET, other) == secret_key for other in contexts):
+        raise ConfigError(f"Multiple contexts map to {secret_key}. Rename one to avoid sharing credentials.")
+
+    # Never combine a selected host with another connection's credentials or TLS settings.
+    for key in (ENV_HOST, ENV_PORT, ENV_TOKEN_ID, ENV_TOKEN_SECRET, ENV_VERIFY_SSL, ENV_TIMEOUT):
+        env[key] = env.get(_context_key(key, name))
+    return {**data, "proxmox": contexts[name]}
+
+
 def load_settings(
     env: Optional[dict] = None,
     config_path: Optional[Path] = None,
     overrides: Optional[dict] = None,
+    context: Optional[str] = None,
 ) -> Settings:
     """Build :class:`Settings` by merging config file, environment, and overrides.
 
@@ -226,8 +250,13 @@ def load_settings(
     if explicit and not config_path.exists():
         raise ConfigError(f"Config file not found: {config_path}")
 
-    merged: dict = {}
-    merged.update(_from_file(_load_config_file(config_path)))
+    data = _load_config_file(config_path)
+    if context is None:
+        context = env.get(ENV_CONTEXT) or None
+    if context is not None:
+        data = _select_context(data, env, context)
+
+    merged = _from_file(data)
     merged.update(_from_env(env))
     if overrides:
         merged.update({k: v for k, v in overrides.items() if v is not None})
@@ -235,4 +264,4 @@ def load_settings(
     # Only check the CA file selected after applying environment and CLI overrides.
     if "verify_ssl" in merged:
         merged["verify_ssl"] = _parse_verify_ssl(merged["verify_ssl"])
-    return Settings(**merged)
+    return Settings(context=context, **merged)

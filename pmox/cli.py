@@ -80,7 +80,7 @@ _GLOBAL_BOOL_FLAGS = frozenset(
     }
 )
 _GLOBAL_VALUE_FLAGS = frozenset(
-    {"--host", "--port", "--token-id", "--token-secret", "--config", "--timeout"}
+    {"--host", "--port", "--token-id", "--token-secret", "--config", "--context", "--timeout"}
 )
 
 
@@ -685,6 +685,7 @@ def main_callback(
         None, "--token-secret", help="API token secret (prefer the PROXMOX_TOKEN_SECRET env var; argv is visible in process listings)."
     ),
     verify_ssl: Optional[bool] = typer.Option(None, "--verify-ssl/--no-verify-ssl", help="Verify TLS cert (default: no)."),
+    context: Optional[str] = typer.Option(None, "--context", help="Named connection from the TOML config (PMOX_CONTEXT)."),
     config: Optional[str] = typer.Option(None, "--config", help="Path to a TOML config file."),
     version: Optional[bool] = typer.Option(
         None, "--version", callback=_version_callback, is_eager=True, help="Show pmox version and exit."
@@ -715,7 +716,7 @@ def main_callback(
     }
     config_path = Path(config) if config else None
     try:
-        settings = load_settings(config_path=config_path, overrides=overrides)
+        settings = load_settings(config_path=config_path, overrides=overrides, context=context)
     except ConfigError as exc:
         _emit_error(json_on, "config", str(exc), 2)
 
