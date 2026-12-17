@@ -310,12 +310,13 @@ def summarize_health(client) -> dict:
     quorum, offline nodes, unavailable storage, repeated task failures), with a flat
     list of warnings."""
     status = client.cluster_status()
-    cluster = next((e for e in status if e.get("type") == "cluster"), {})
+    cluster = next((e for e in status if e.get("type") == "cluster"), None)
+    quorate = bool(cluster.get("quorate")) if cluster is not None else None
     node_entries = [e for e in status if e.get("type") == "node"]
     warnings: list = []
     issues: list = []
 
-    if not cluster.get("quorate", 0):
+    if quorate is False:
         issues.append({
             "code": "quorum_lost", "severity": "critical", "node": None,
             "message": "cluster has lost quorum",
@@ -366,7 +367,8 @@ def summarize_health(client) -> dict:
     running = sum(1 for v in guests if v.get("status") == "running")
     warnings.extend(i["message"] for i in issues)
     return {
-        "quorate": bool(cluster.get("quorate", 0)),
+        "clustered": cluster is not None,
+        "quorate": quorate,
         "nodes_online": sum(1 for e in node_entries if e.get("online")),
         "nodes_total": len(node_entries),
         "nodes": nodes,

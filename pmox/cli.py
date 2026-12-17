@@ -767,7 +767,10 @@ def health(ctx: typer.Context):
         if ctx.obj.json:
             emit(data, json_output=True)
             return
-        quorum = "[green]quorate[/green]" if data["quorate"] else "[red]NO QUORUM[/red]"
+        if not data["clustered"]:
+            quorum = "standalone"
+        else:
+            quorum = "[green]quorate[/green]" if data["quorate"] else "[red]NO QUORUM[/red]"
         dot = glyph("·")
         console.print(f"Cluster: {quorum} {dot} nodes {data['nodes_online']}/{data['nodes_total']} online {dot} "
                       f"guests {data['guests']['running']} running / {data['guests']['stopped']} stopped")
