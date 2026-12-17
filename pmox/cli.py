@@ -519,7 +519,7 @@ GUEST_COLUMNS = [
     Column("CPU", "cpu", percent),
     Column("Mem", "mem", human_bytes),
     Column("Max Mem", "maxmem", human_bytes),
-    Column("Disk", "maxdisk", human_bytes),
+    Column("Max Disk", "maxdisk", human_bytes),
     Column("Uptime", "uptime", human_uptime),
 ]
 

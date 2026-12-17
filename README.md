@@ -51,7 +51,7 @@ pmox is not for everything:
 
 ## Quick start
 
-pmox requires Python 3.11+, Proxmox VE 8.x, and an API token.
+pmox requires Python 3.11+, Proxmox VE 8.x or 9.x, and an API token.
 
 ```bash
 pip install pmox
