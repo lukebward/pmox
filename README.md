@@ -138,6 +138,7 @@ The most-used commands. The full reference, global flags, and exit codes live
 in the [command reference](https://lukebward.github.io/pmox/commands/):
 
 ```
+pmox auth check                      effective token privileges by path
 pmox health                           cluster health triage
 pmox guide                            the built-in agent guide
 pmox vm list / ct list                all guests, cluster-wide

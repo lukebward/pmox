@@ -38,6 +38,20 @@ class ProxmoxClient:
     def version(self) -> dict:
         return self._api.version.get()
 
+    def effective_permissions(self) -> dict:
+        """Query the authenticated token itself, without requesting another user's ACLs."""
+        return self._api.access.permissions.get()
+
+    def token_privsep(self, user: str, token_name: str) -> bool | None:
+        """Token metadata may require more access than effective permissions."""
+        try:
+            metadata = self._api.access.users(user).token(token_name).get()
+        except Exception as exc:
+            if getattr(exc, "status_code", None) == 403:
+                return None
+            raise
+        return {0: False, 1: True, "0": False, "1": True}.get(metadata.get("privsep"))
+
     def cluster_status(self) -> list:
         return self._api.cluster.status.get()
 

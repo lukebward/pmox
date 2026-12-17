@@ -3375,3 +3375,41 @@ def test_context_flag_selects_connection(tmp_path, monkeypatch):
     assert result.exit_code == 2
     assert "Unknown context" in result.output
     factory.assert_called_once()
+
+
+def test_auth_check_json(fake_client, creds):
+    permissions = {"/": {"Sys.Audit": 1}, "/vms/100": {"VM.PowerMgmt": 0}}
+    fake_client.effective_permissions.return_value = permissions
+    result = inv(["--json", "auth", "check"], creds)
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output) == permissions
+    fake_client.token_privsep.assert_not_called()
+
+
+@pytest.mark.parametrize("permissions,privsep,status,summary", [
+    ({"/": {"VM.GuestAgent.Audit": 0}}, None, "unknown", "Read-only"),
+    ({"/vms/100": {"VM.PowerMgmt": 0, "VM.Audit": 1}}, True, "enabled", "Privileges beyond audit: VM.PowerMgmt"),
+    ({}, False, "disabled", "No effective privileges"),
+])
+def test_auth_check_table(fake_client, creds, permissions, privsep, status, summary):
+    fake_client.effective_permissions.return_value = permissions
+    fake_client.token_privsep.return_value = privsep
+    result = inv(["--no-json", "auth", "check"], creds)
+    assert result.exit_code == 0, result.output
+    output = plain(result.output)
+    assert creds["PROXMOX_TOKEN_ID"] in output
+    assert creds["PROXMOX_TOKEN_SECRET"] not in output
+    assert f"Privilege separation: {status}" in output
+    assert summary in output
+    for path, grants in permissions.items():
+        assert path in output
+        assert all(name in output for name in grants)
+    fake_client.token_privsep.assert_called_once_with("root@pam", "test")
+
+
+def test_auth_check_permissions_denied(fake_client, creds):
+    fake_client.effective_permissions.side_effect = RuntimeError("403 forbidden")
+    result = inv(["--json", "auth", "check"], creds)
+    assert result.exit_code == 1
+    assert "auth" in result.output
+    fake_client.token_privsep.assert_not_called()

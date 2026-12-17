@@ -11,11 +11,28 @@ per-subcommand flag and goes after the subcommand:
     there. `pmox guide` prints the agent-oriented version of all of it in one
     call.
 
+## Check token access
+
+Run `pmox auth check` or `pmox --context lab auth check` to inspect the
+current token. The table lists effective privileges per path and shows
+privilege separation as `unknown` when token metadata is unavailable.
+An empty map can explain empty resource lists. Check the token ACL,
+especially when privilege separation is enabled.
+
+The read-only summary requires at least one grant and only privileges ending
+in `.Audit`. Other privileges are listed by name because their effects vary.
+
+`pmox auth check --json` returns the raw path-to-privileges map from
+`/access/permissions`. In `{"/vms/100": {"VM.Audit": 0}}`, the token holds
+`VM.Audit` at that path. The value controls propagation to child paths.
+JSON mode skips the optional token metadata request.
+
 ## All commands
 
 ```
 pmox version                         client version + server version if reachable (global config errors can still exit 2 before any command runs)
 pmox guide                           print the built-in agent/automation guide
+pmox auth check                      effective token privileges by path
 pmox health                          one-shot cluster health triage (read-only)
 pmox nodes list                      nodes + CPU/mem/uptime
 pmox nodes status <node>             detailed node status
