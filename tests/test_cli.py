@@ -182,6 +182,21 @@ def test_vm_list_json(fake_client, creds):
     fake_client.list_guests.assert_called_once_with("qemu", node=None)
 
 
+@pytest.mark.parametrize("group", ["vm", "ct"])
+def test_guest_list_shows_disk_capacity(group, fake_client, creds):
+    rows = [{"vmid": 100, "disk": 0, "maxdisk": 40 * 1024**3}]
+    fake_client.list_guests.return_value = rows
+    result = inv(["--no-json", group, "list"], {**creds, "COLUMNS": "160"})
+    assert result.exit_code == 0, result.output
+    output = plain(result.output)
+    assert "Max Disk" in output
+    assert "40.0 GiB" in output
+
+    result = inv(["--json", group, "list"], creds)
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output) == rows
+
+
 def test_ct_list(fake_client, creds):
     fake_client.list_guests.return_value = []
     r = inv(["ct", "list"], creds)

@@ -29,6 +29,10 @@ JSON mode skips the optional token metadata request.
 
 ## All commands
 
+In `vm list` and `ct list`, **Max Disk** shows the disk capacity reported by
+Proxmox (`maxdisk`). Use `--json` to see the original `disk` and `maxdisk`
+fields when available.
+
 ```
 pmox version                         client version + server version if reachable (global config errors can still exit 2 before any command runs)
 pmox guide                           print the built-in agent/automation guide

@@ -1,6 +1,6 @@
 # Quick start
 
-Requires Python 3.11+, Proxmox VE 8.x, and an API token.
+Requires Python 3.11+, Proxmox VE 8.x or 9.x, and an API token.
 
 ## 1. Install
 
