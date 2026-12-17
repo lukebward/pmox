@@ -468,7 +468,7 @@ def error_boundary(json_output: bool = False):
         _emit_error(
             json_output, "network",
             f"TLS verification failed talking to the Proxmox API: {_concise_network_reason(exc)}. "
-            "For self-signed certificates use --no-verify-ssl (or PROXMOX_VERIFY_SSL=false).", 1,
+            "For a private CA, set PROXMOX_VERIFY_SSL to the local CA bundle path.", 1,
         )
     except requests.exceptions.Timeout as exc:
         _emit_error(

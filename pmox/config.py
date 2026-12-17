@@ -47,13 +47,25 @@ def _parse_bool(value: Any) -> bool:
     return str(value).strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _parse_verify_ssl(value: bool | str) -> bool | str:
+    if _parse_bool(value):
+        return True
+    if str(value).strip().lower() in {"0", "false", "no", "off"}:
+        return False
+
+    path = Path(value)
+    if not path.is_file():
+        raise ConfigError(f"verify_ssl CA bundle is not a file or does not exist: {path}")
+    return str(path)
+
+
 @dataclass
 class Settings:
     host: Optional[str] = None
     port: int = DEFAULT_PORT
     token_id: Optional[str] = None  # full form: user@realm!tokenname
     token_secret: Optional[str] = None
-    verify_ssl: bool = False  # default OFF: homelab Proxmox uses self-signed certs
+    verify_ssl: bool | str = False  # default OFF: homelab Proxmox uses self-signed certs
     timeout: int = DEFAULT_TIMEOUT
     net_cidr: Optional[str] = None
     net_gateway: Optional[str] = None
@@ -146,7 +158,7 @@ def _from_file(data: dict) -> dict:
             "port": ("port", int),
             "token_id": ("token_id", str),
             "token_secret": ("token_secret", str),
-            "verify_ssl": ("verify_ssl", _parse_bool),
+            "verify_ssl": ("verify_ssl", str),
             "timeout": ("timeout", int),
         },
     )
@@ -180,6 +192,7 @@ def _from_env(env: dict) -> dict:
         keys={
             "host": (ENV_HOST, str),
             "port": (ENV_PORT, int),
+            "verify_ssl": (ENV_VERIFY_SSL, str),
             "token_id": (ENV_TOKEN_ID, str),
             "token_secret": (ENV_TOKEN_SECRET, str),
             "timeout": (ENV_TIMEOUT, int),
@@ -192,9 +205,6 @@ def _from_env(env: dict) -> dict:
             "default_ciuser": (ENV_DEFAULT_CIUSER, str),
         },
     )
-    # bools are special cases: an explicit "false"/"0" must be honoured.
-    if ENV_VERIFY_SSL in env and env[ENV_VERIFY_SSL] != "":
-        out["verify_ssl"] = _parse_bool(env[ENV_VERIFY_SSL])
     if ENV_AGENT_TEMPLATES in env and env[ENV_AGENT_TEMPLATES] != "":
         out["agent_templates"] = _parse_bool(env[ENV_AGENT_TEMPLATES])
     return out
@@ -222,4 +232,7 @@ def load_settings(
     if overrides:
         merged.update({k: v for k, v in overrides.items() if v is not None})
 
+    # Only check the CA file selected after applying environment and CLI overrides.
+    if "verify_ssl" in merged:
+        merged["verify_ssl"] = _parse_verify_ssl(merged["verify_ssl"])
     return Settings(**merged)
